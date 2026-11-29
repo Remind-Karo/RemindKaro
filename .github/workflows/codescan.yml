@@ -39,7 +39,7 @@ jobs:
           java-version: '17'
 
       - name: Cache files
-        uses: actions/cache@v3
+        uses: actions/cache@v6
         with:
           path: |
             ~/.sonar
