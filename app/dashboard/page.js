@@ -16,6 +16,7 @@ import useEscalationEngine from "@/components/hooks/useEscalationEngine";
 import DashboardSkeleton from "@/components/skeletons/DashboardSkeleton";
 import KanbanBoard from "@/components/tasks/KanbanBoard";
 import WorkspaceActivityFeed from "@/components/ui/WorkspaceActivityFeed";
+import { sortTasks } from "@/lib/taskSorting.mjs";
 
 export default function DashboardPage() {
   const [tasks, setTasks] = useState([]);
@@ -104,7 +105,7 @@ export default function DashboardPage() {
 
   // Filter tasks by active workspace (or show personal tasks only)
   const filteredTasks = useMemo(() => {
-    return tasks
+    const visibleTasks = tasks
       .filter((t) => {
         // Workspace filter: show workspace tasks if workspace active, else personal
         if (activeWorkspace) {
@@ -119,15 +120,9 @@ export default function DashboardPage() {
         if (filter === "completed") return t.status === "completed";
         return true;
       })
-      .filter((t) => t.title.toLowerCase().includes(searchQuery.toLowerCase()))
-      .sort((a, b) => {
-        if (sortBy === "priority") {
-          const order = { high: 1, medium: 2, low: 3 };
-          return order[a.priority] - order[b.priority];
-        }
-        if (sortBy === "category") return a.category.localeCompare(b.category);
-        return new Date(a.deadline) - new Date(b.deadline);
-      });
+      .filter((t) => t.title.toLowerCase().includes(searchQuery.toLowerCase()));
+
+    return sortTasks(visibleTasks, sortBy);
   }, [tasks, filter, searchQuery, sortBy, activeWorkspace]);
 
   const upcomingTasks = useMemo(() => {
@@ -515,9 +510,12 @@ export default function DashboardPage() {
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
               className={styles.sortSelect}
+              aria-label="Sort tasks"
             >
-              <option value="deadline">Date Created</option>
-              <option value="priority">Priority</option>
+              <option value="deadline">Deadline (default)</option>
+              <option value="priority">Priority (High to Low)</option>
+              <option value="created">Date created (newest first)</option>
+              <option value="alphabetical">Alphabetical (A-Z)</option>
               <option value="category">Category</option>
             </select>
             <span className={styles.taskCount}>
