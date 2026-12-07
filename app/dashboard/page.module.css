@@ -46,6 +46,29 @@
   align-items: center;
 }
 
+/* Keyboard shortcuts help button (issue #38) */
+.shortcutsBtn {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-medium);
+  background: transparent;
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.shortcutsBtn:hover,
+.shortcutsBtn:focus-visible {
+  color: var(--color-text-primary);
+  background: var(--color-bg-tertiary);
+  border-color: var(--color-border-strong);
+}
+
 /* ── Stats grid ── */
 .statsGrid {
   display: grid;

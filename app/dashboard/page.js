@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useMemo, useEffect, useCallback } from "react";
+import { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import styles from "./page.module.css";
 import Button from "@/components/ui/Button";
-import { Plus } from "lucide-react";
+import { Plus, Keyboard } from "lucide-react";
 import TaskCard from "@/components/tasks/TaskCard";
 import CalendarView from "@/components/ui/CalendarView";
 import VoiceMic from "@/components/ui/VoiceMic";
@@ -16,6 +16,9 @@ import useEscalationEngine from "@/components/hooks/useEscalationEngine";
 import DashboardSkeleton from "@/components/skeletons/DashboardSkeleton";
 import KanbanBoard from "@/components/tasks/KanbanBoard";
 import WorkspaceActivityFeed from "@/components/ui/WorkspaceActivityFeed";
+import ShortcutsHelpDialog from "@/components/ui/ShortcutsHelpDialog";
+import useKeyboardShortcuts from "@/components/hooks/useKeyboardShortcuts";
+import { SHORTCUT_ACTIONS, getNextIndex } from "@/lib/keyboardShortcuts";
 
 export default function DashboardPage() {
   const [tasks, setTasks] = useState([]);
@@ -36,6 +39,11 @@ export default function DashboardPage() {
 
   // Task detail modal
   const [selectedTask, setSelectedTask] = useState(null);
+
+  // Keyboard shortcuts (issue #38)
+  const [isShortcutsHelpOpen, setIsShortcutsHelpOpen] = useState(false);
+  const searchInputRef = useRef(null);
+  const taskListRef = useRef(null);
 
   useEscalationEngine(tasks);
 
@@ -302,6 +310,45 @@ export default function DashboardPage() {
     return ws?.members || activeWorkspace.members || [];
   }, [activeWorkspace, workspaces]);
 
+  // Move keyboard focus through the task cards in list view.
+  const focusTaskByOffset = useCallback((delta) => {
+    const list = taskListRef.current;
+    if (!list) return;
+    const cards = Array.from(list.querySelectorAll("[data-task-card]"));
+    const currentIndex = cards.indexOf(document.activeElement);
+    const nextIndex = getNextIndex(currentIndex, delta, cards.length);
+    if (nextIndex < 0) return;
+    cards[nextIndex].focus();
+    cards[nextIndex].scrollIntoView?.({ block: "nearest" });
+  }, []);
+
+  const shortcutHandlers = useMemo(
+    () => ({
+      [SHORTCUT_ACTIONS.NEW_TASK]: () => {
+        setEditingTask(null);
+        setIsFormOpen(true);
+      },
+      [SHORTCUT_ACTIONS.FOCUS_SEARCH]: () => {
+        searchInputRef.current?.focus();
+      },
+      [SHORTCUT_ACTIONS.NEXT_TASK]: () => focusTaskByOffset(1),
+      [SHORTCUT_ACTIONS.PREV_TASK]: () => focusTaskByOffset(-1),
+      [SHORTCUT_ACTIONS.SHOW_HELP]: () => setIsShortcutsHelpOpen(true),
+    }),
+    [focusTaskByOffset]
+  );
+
+  // Shortcuts are paused while any modal is open so they never act behind it.
+  useKeyboardShortcuts({
+    handlers: shortcutHandlers,
+    enabled:
+      !loading &&
+      !isFormOpen &&
+      !selectedTask &&
+      !workspaceModalMode &&
+      !isShortcutsHelpOpen,
+  });
+
   if (loading) {
     return <DashboardSkeleton />;
   }
@@ -336,6 +383,16 @@ export default function DashboardPage() {
             }
           />
           <VoiceMic onResult={handleVoiceInput} />
+          <button
+            type="button"
+            className={styles.shortcutsBtn}
+            onClick={() => setIsShortcutsHelpOpen(true)}
+            aria-label="Keyboard shortcuts"
+            aria-keyshortcuts="Shift+?"
+            title="Keyboard shortcuts (Shift + ?)"
+          >
+            <Keyboard size={16} aria-hidden />
+          </button>
           <Button
             variant="primary"
             size="md"
@@ -453,7 +510,10 @@ export default function DashboardPage() {
           <div className={styles.controls}>
             <div className={styles.searchWrap}>
               <input
+                ref={searchInputRef}
                 type="text"
+                aria-label="Search tasks"
+                aria-keyshortcuts="/"
                 placeholder="Search tasks..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -556,7 +616,11 @@ export default function DashboardPage() {
               onCardClick={(t) => setSelectedTask(t)}
             />
           ) : (
-            <div className={styles.taskList}>
+            <div
+              ref={taskListRef}
+              className={styles.taskList}
+              aria-label="Tasks. Use the up and down arrow keys to move between tasks."
+            >
               {filteredTasks.length > 0 ? (
                 filteredTasks.map((task) => (
                   <TaskCard
@@ -637,6 +701,11 @@ export default function DashboardPage() {
           task={selectedTask}
           onClose={() => setSelectedTask(null)}
         />
+      )}
+
+      {/* ── Keyboard Shortcuts Help (Shift + ?) ── */}
+      {isShortcutsHelpOpen && (
+        <ShortcutsHelpDialog onClose={() => setIsShortcutsHelpOpen(false)} />
       )}
 
       {/* ── Workspace Create / Manage Modal ── */}
