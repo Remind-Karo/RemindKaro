@@ -89,7 +89,16 @@ export default function TaskCard({
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       aria-label={`Task: ${task.title}`}
+      data-task-card=""
+      tabIndex={0}
       onClick={() => onClick?.(task)}
+      onKeyDown={(e) => {
+        // Enter opens the focused card; ignore keys from buttons inside it.
+        if (e.key === 'Enter' && e.target === e.currentTarget) {
+          e.preventDefault();
+          onClick?.(task);
+        }
+      }}
       style={{ cursor: onClick ? 'pointer' : 'default' }}
     >
       <div className={styles.body}>
